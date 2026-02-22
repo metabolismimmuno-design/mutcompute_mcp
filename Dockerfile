@@ -30,28 +30,46 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN conda create -p /opt/env_py36 python=3.6.12 -y && conda clean -afy
 
 # Clone the MutCompute repository (includes model weights ~144MB)
+# NOTE: charlesxu90/MutCompute is a private repo; clone is non-fatal so CI
+# can build a base image. For local builds, clone the repo first or provide
+# GitHub credentials via MUTCOMPUTE_REPO (e.g. a token-authenticated URL).
 ARG MUTCOMPUTE_REPO=https://github.com/charlesxu90/MutCompute.git
 ARG MUTCOMPUTE_BRANCH=main
-RUN git clone --depth 1 -b ${MUTCOMPUTE_BRANCH} ${MUTCOMPUTE_REPO} /opt/mutcompute
+RUN git clone --depth 1 -b ${MUTCOMPUTE_BRANCH} ${MUTCOMPUTE_REPO} /opt/mutcompute || \
+    (echo "WARNING: Could not clone MutCompute (private repo). For local builds, clone it first." && \
+     mkdir -p /opt/mutcompute)
 
 # Install Python dependencies into the legacy environment
-RUN /opt/env_py36/bin/pip install --no-cache-dir -r /opt/mutcompute/requirements.txt
+RUN if [ -f /opt/mutcompute/requirements.txt ]; then \
+      /opt/env_py36/bin/pip install --no-cache-dir -r /opt/mutcompute/requirements.txt; \
+    else \
+      echo "Skipping pip install: /opt/mutcompute/requirements.txt not present"; \
+    fi
 
 # Install additional conda packages needed by MutCompute
-RUN conda install -p /opt/env_py36 -y \
-    numpy=1.19.2 \
-    scipy=1.5.2 \
-    theano=1.0.4 \
-    pygpu=0.7.6 \
-    libgpuarray=0.7.6 \
-    biopython=1.70 \
-    pandas=1.1.5 \
-    cython=0.29.21 \
-    && conda clean -afy
+RUN if [ -f /opt/mutcompute/requirements.txt ]; then \
+      conda install -p /opt/env_py36 -y \
+        numpy=1.19.2 \
+        scipy=1.5.2 \
+        theano=1.0.4 \
+        pygpu=0.7.6 \
+        libgpuarray=0.7.6 \
+        biopython=1.70 \
+        pandas=1.1.5 \
+        cython=0.29.21 \
+      && conda clean -afy; \
+    else \
+      echo "Skipping conda install: /opt/mutcompute not present"; \
+    fi
 
 # Build Cython box_builder extension
-WORKDIR /opt/mutcompute/src/box_builder
-RUN /opt/env_py36/bin/python setup.py build_ext --inplace
+WORKDIR /tmp
+RUN if [ -f /opt/mutcompute/src/box_builder/setup.py ]; then \
+      cd /opt/mutcompute/src/box_builder && \
+      /opt/env_py36/bin/python setup.py build_ext --inplace; \
+    else \
+      echo "Skipping Cython build: /opt/mutcompute not present"; \
+    fi
 
 # Build and install freesasa from source
 WORKDIR /tmp
@@ -116,7 +134,11 @@ RUN mkdir -p tmp/inputs tmp/outputs logs
 # The MCP tools reference PROJECT_DIR / "env_py36" and PROJECT_DIR / "repo" / "mutcompute"
 RUN ln -s /opt/env_py36 /app/env_py36 && \
     mkdir -p /app/repo && \
-    ln -s /opt/mutcompute /app/repo/mutcompute
+    if [ -f /opt/mutcompute/requirements.txt ]; then \
+      ln -s /opt/mutcompute /app/repo/mutcompute; \
+    else \
+      echo "WARNING: MutCompute repo not present; skipping repo/mutcompute symlink"; \
+    fi
 
 # Ensure freesasa and python2 are on PATH for the legacy environment
 ENV PATH="/usr/local/bin:${PATH}"
