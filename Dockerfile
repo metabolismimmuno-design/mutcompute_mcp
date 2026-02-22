@@ -71,17 +71,28 @@ RUN if [ -f /opt/mutcompute/src/box_builder/setup.py ]; then \
       echo "Skipping Cython build: /opt/mutcompute not present"; \
     fi
 
-# Build and install freesasa from source
+# Build and install freesasa from source (with retry logic for CI)
 WORKDIR /tmp
-RUN git clone https://github.com/mittinatten/freesasa.git && \
-    cd freesasa && \
-    git checkout 2.0.3 && \
-    autoreconf -i && \
-    ./configure --disable-json --disable-xml --prefix=/usr/local && \
-    make -j$(nproc) && \
-    make install && \
-    ldconfig && \
-    cd / && rm -rf /tmp/freesasa
+ENV GIT_TERMINAL_PROMPT=0
+RUN FREESASA_OK=0 && \
+    for attempt in 1 2 3; do \
+      echo "Cloning freesasa (attempt $attempt/3)"; \
+      git clone https://github.com/mittinatten/freesasa.git && FREESASA_OK=1 && break; \
+      rm -rf freesasa; \
+      if [ $attempt -lt 3 ]; then sleep 5; fi; \
+    done && \
+    if [ "$FREESASA_OK" = "1" ]; then \
+      cd freesasa && \
+      git checkout 2.0.3 && \
+      autoreconf -i && \
+      ./configure --disable-json --disable-xml --prefix=/usr/local && \
+      make -j$(nproc) && \
+      make install && \
+      ldconfig && \
+      cd / && rm -rf /tmp/freesasa; \
+    else \
+      echo "WARNING: Could not clone freesasa. freesasa binary will not be available."; \
+    fi
 
 # ---------------------------------------------------------------------------
 # Stage 2: MCP server with Python 3.10
