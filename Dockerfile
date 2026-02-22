@@ -20,6 +20,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     autoconf \
     automake \
     libtool \
+    pkg-config \
     libc++-dev \
     libjson-c-dev \
     git \
@@ -89,7 +90,8 @@ RUN FREESASA_OK=0; \
       make -j$(nproc) && \
       make install && \
       ldconfig && \
-      cd / && rm -rf /tmp/freesasa; \
+      cd / && rm -rf /tmp/freesasa || \
+      echo "WARNING: freesasa build failed. freesasa binary will not be available."; \
     else \
       echo "WARNING: Could not clone freesasa. freesasa binary will not be available."; \
     fi
