@@ -74,13 +74,13 @@ RUN if [ -f /opt/mutcompute/src/box_builder/setup.py ]; then \
 # Build and install freesasa from source (with retry logic for CI)
 WORKDIR /tmp
 ENV GIT_TERMINAL_PROMPT=0
-RUN FREESASA_OK=0 && \
+RUN FREESASA_OK=0; \
     for attempt in 1 2 3; do \
       echo "Cloning freesasa (attempt $attempt/3)"; \
-      git clone https://github.com/mittinatten/freesasa.git && FREESASA_OK=1 && break; \
+      if git clone https://github.com/mittinatten/freesasa.git; then FREESASA_OK=1; break; fi; \
       rm -rf freesasa; \
       if [ $attempt -lt 3 ]; then sleep 5; fi; \
-    done && \
+    done; \
     if [ "$FREESASA_OK" = "1" ]; then \
       cd freesasa && \
       git checkout 2.0.3 && \
