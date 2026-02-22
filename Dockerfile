@@ -72,7 +72,6 @@ FROM continuumio/miniconda3:latest
 
 # System dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    python2 \
     libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
