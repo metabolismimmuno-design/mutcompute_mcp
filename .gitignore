@@ -21,3 +21,4 @@ jobs/
 logs/
 *.npy
 *.zip
+.DS_Store
